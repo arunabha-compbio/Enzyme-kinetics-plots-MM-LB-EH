@@ -64,7 +64,7 @@ y_int_pt <- data.frame(inv_S = 0,     inv_V = intercept)
 x_int_pt <- data.frame(inv_S = x_int, inv_V = 0)
 
 # ----- Plot -----
-ggplot() +
+lb_plot <- ggplot() +
   
   # Regression line
   geom_line(data = fit_line,
@@ -86,26 +86,26 @@ ggplot() +
              aes(x = inv_S, y = inv_V),
              color = "#228B22", size = 4, shape = 17) +
   annotate("text",
-           x = 0.08, y = intercept - 8,
+           x = 0.20, y = intercept - 320,
            label = paste0("1/Vmax = ", round(intercept, 2), " min/mM",
-                          "\nVmax = ",  round(Vmax, 4), " mM/min"),
-           hjust = 0, color = "#228B22", size = 3.5, fontface = "italic") +
+                          "\nVmax = ",  round(Vmax, 5), " mM/min"),
+           hjust = 0, color = "#228B22", size = 6, fontface = "italic") +
   
   # X-intercept (-1/Km)
   geom_point(data = x_int_pt,
              aes(x = inv_S, y = inv_V),
              color = "#8B0000", size = 4, shape = 17) +
   annotate("text",
-           x = x_int + 0.08, y = 15,
+           x = -0.98, y = 1150,
            label = paste0("-1/Km = ", round(x_int, 3), " mM⁻¹",
                           "\nKm = ",   round(Km, 4), " mM"),
-           hjust = 0, color = "#8B0000", size = 3.5, fontface = "italic") +
+           hjust = 0, color = "#8B0000", size = 6, fontface = "italic") +
   
   # R² annotation
   annotate("text",
-           x = 3.0, y = 280,
+           x = 3.0, y = 1200,
            label = paste0("R² = ", round(summary(lm_fit)$r.squared, 4)),
-           hjust = 0, color = "grey30", size = 3.8, fontface = "italic") +
+           hjust = 0, color = "grey30", size = 6, fontface = "italic") +
   
   # Labels
   labs(
@@ -118,17 +118,19 @@ ggplot() +
   
   scale_x_continuous(breaks = seq(-1, 6, by = 1)) +
   
-  theme_classic(base_size = 13) +
+  theme_classic(base_size = 18) +
   theme(
     plot.title       = element_text(face = "bold", hjust = 0.5),
-    plot.subtitle    = element_text(hjust = 0.5, color = "grey50", size = 9.5),
+    plot.subtitle    = element_text(hjust = 0.5, color = "grey50", size = 12),
     axis.title       = element_text(face = "bold"),
     panel.grid.major = element_line(color = "grey92")
   )
+
+print(lb_plot)
+
 # ============================================================
 # ENZYME KINETICS ANALYSIS — ALKALINE PHOSPHATASE (pNPP)
-# Plots: Michaelis-Menten & Eadie-Hofstee
-# Kinetic parameters sourced from Lineweaver-Burk regression
+# Plots: Michaelis-Menten (nls) & Eadie-Hofstee
 # ============================================================
 
 library(ggplot2)
@@ -158,18 +160,21 @@ print(data.frame(
   check.names  = FALSE
 ))
 
-# ----- Kinetic Parameters from Lineweaver-Burk -----
-Km   <- 1.3144   # mM  — from LB x-intercept
-Vmax <- 0.0015   # mM/min — from LB y-intercept
+# ----- Direct Nonlinear Least Squares (nls) Fit -----
+fit <- nls(V ~ Vm * S / (K + S), data = df,
+           start = list(Vm = 0.0015, K = 1.3))
+print(summary(fit))
+Vmax <- unname(coef(fit)["Vm"])
+Km   <- unname(coef(fit)["K"])
 
-cat(sprintf("\nUsing LB-derived parameters: Km = %.4f mM | Vmax = %.6f mM/min\n", Km, Vmax))
+cat(sprintf("\nUsing nls()-derived parameters: Km = %.4f mM | Vmax = %.6f mM/min\n", Km, Vmax))
 
 # ============================================================
 # PLOT 1 — MICHAELIS-MENTEN CURVE
 # ============================================================
 
 # Smooth theoretical MM curve
-S_seq  <- seq(0, max(S_mM) * 1.3, length.out = 500)
+S_seq  <- seq(0, 1.8, length.out = 500)
 V_theo <- (Vmax * S_seq) / (Km + S_seq)
 mm_curve_df <- data.frame(S = S_seq, V = V_theo)
 
@@ -178,7 +183,7 @@ half_Vmax <- Vmax / 2
 
 mm_plot <- ggplot() +
   
-  # Theoretical MM curve
+  # Fitted MM curve
   geom_line(data = mm_curve_df,
             aes(x = S, y = V),
             color = "#E05A2B", linewidth = 1.2) +
@@ -205,39 +210,39 @@ mm_plot <- ggplot() +
   
   # Vmax annotation
   annotate("text",
-           x = max(S_mM) * 1.25, y = Vmax + 0.00003,
-           label = paste0("Vmax = ", round(Vmax, 6), " mM/min"),
-           hjust = 1, color = "grey40", size = 3.8, fontface = "italic") +
+           x = 1.78, y = Vmax - 0.00009,
+           label = paste0("Vmax = ", round(Vmax, 5), " mM/min"),
+           hjust = 1, color = "grey40", size = 6, fontface = "italic") +
   
   # Km annotation
   annotate("text",
-           x = Km + 0.03, y = half_Vmax * 0.4,
-           label = paste0("Km = ", round(Km, 4), " mM"),
-           hjust = 0, color = "#2B4BA8", size = 3.8, fontface = "italic") +
+           x = Km - 0.05, y = half_Vmax * 0.35,
+           label = paste0("Km = ", round(Km, 2), " mM (nls)"),
+           hjust = 1, color = "#2B4BA8", size = 6, fontface = "italic") +
   
   # Half-Vmax annotation
   annotate("text",
-           x = 0.02, y = half_Vmax + 0.00003,
+           x = 0.04, y = half_Vmax + 0.00006,
            label = "Vmax / 2",
-           hjust = 0, color = "#2B4BA8", size = 3.5, fontface = "italic") +
+           hjust = 0, color = "#2B4BA8", size = 6, fontface = "italic") +
   
-  scale_x_continuous(breaks = seq(0, 1.4, by = 0.2),
-                     limits = c(0, 1.4)) +
+  scale_x_continuous(breaks = seq(0, 1.8, by = 0.2),
+                     limits = c(0, 1.8)) +
   scale_y_continuous(limits = c(0, Vmax * 1.15)) +
   
   labs(
-    title    = "Michaelis-Menten Curve — Alkaline Phosphatase",
+    title    = "Michaelis-Menten Curve (nls) — Alkaline Phosphatase",
     subtitle = paste0("Substrate: pNPP  |  ε = 18,800 M⁻¹cm⁻¹  |  t = ",
-                      reaction_time, " min  |  Km = ", round(Km, 4),
-                      " mM  |  Vmax = ", round(Vmax, 6), " mM/min"),
+                      reaction_time, " min  |  nls() Km = ", round(Km, 2),
+                      " mM  |  Vmax = ", round(Vmax, 5), " mM/min"),
     x        = "[S]  (mM)",
     y        = "V  (mM / min)"
   ) +
   
-  theme_classic(base_size = 13) +
+  theme_classic(base_size = 18) +
   theme(
     plot.title       = element_text(face = "bold", hjust = 0.5),
-    plot.subtitle    = element_text(hjust = 0.5, color = "grey50", size = 9),
+    plot.subtitle    = element_text(hjust = 0.5, color = "grey50", size = 12),
     axis.title       = element_text(face = "bold"),
     panel.grid.major = element_line(color = "grey92")
   )
@@ -290,19 +295,19 @@ eh_plot <- ggplot() +
   geom_point(aes(x = 0, y = Vmax_EH),
              color = "#228B22", size = 4, shape = 17) +
   annotate("text",
-           x = max(df$V_over_S) * 0.02,
-           y = Vmax_EH + 0.000015,
-           label = paste0("Vmax = ", round(Vmax_EH, 6), " mM/min"),
-           hjust = 0, color = "#228B22", size = 3.8, fontface = "italic") +
+           x = max(df$V_over_S) * 0.05,
+           y = Vmax_EH + 0.00006,
+           label = paste0("Vmax = ", round(Vmax_EH, 5), " mM/min"),
+           hjust = 0, color = "#228B22", size = 6, fontface = "italic") +
   
   # Slope and Km annotation
   annotate("text",
-           x = max(df$V_over_S) * 0.45,
-           y = max(df$V) * 0.55,
+           x = max(df$V_over_S) * 0.10,
+           y = max(df$V) * 0.48,
            label = paste0("Slope = −Km = ", round(eh_slope, 4),
                           "\nKm = ", round(Km_EH, 4), " mM",
                           "\nR² = ", round(eh_r2, 4)),
-           hjust = 0, color = "grey25", size = 3.8, fontface = "italic") +
+           hjust = 0, color = "grey25", size = 6, fontface = "italic") +
   
   scale_x_continuous(limits = c(0, max(df$V_over_S) * 1.2)) +
   scale_y_continuous(limits = c(0, max(df$V) * 1.2)) +
@@ -311,15 +316,15 @@ eh_plot <- ggplot() +
     title    = "Eadie–Hofstee Plot — Alkaline Phosphatase",
     subtitle = paste0("Substrate: pNPP  |  ε = 18,800 M⁻¹cm⁻¹  |  t = ",
                       reaction_time, " min  |  Km = ", round(Km_EH, 4),
-                      " mM  |  Vmax = ", round(Vmax_EH, 6), " mM/min"),
+                      " mM  |  Vmax = ", round(Vmax_EH, 5), " mM/min"),
     x        = "V / [S]  (mM/min per mM  =  min⁻¹)",
     y        = "V  (mM / min)"
   ) +
   
-  theme_classic(base_size = 13) +
+  theme_classic(base_size = 18) +
   theme(
     plot.title       = element_text(face = "bold", hjust = 0.5),
-    plot.subtitle    = element_text(hjust = 0.5, color = "grey50", size = 9),
+    plot.subtitle    = element_text(hjust = 0.5, color = "grey50", size = 12),
     axis.title       = element_text(face = "bold"),
     panel.grid.major = element_line(color = "grey92")
   )

@@ -74,7 +74,7 @@ For the double-reciprocal transformation:
 
 ---
 
-## Plot 1 — Michaelis-Menten Curve
+## Plot 1 — Michaelis-Menten Curve (`nls()` Fit)
 
 The Michaelis-Menten equation describes the hyperbolic relationship between substrate concentration and reaction velocity:
 
@@ -82,11 +82,11 @@ The Michaelis-Menten equation describes the hyperbolic relationship between subs
 V = (Vmax × [S]) / (Km + [S])
 ```
 
-### Why the MM Curve Alone is Insufficient
+Direct nonlinear least squares (`nls()`) fits the raw `[S]` and `V` measurements without transforming the axes, yielding **`Km = 1.57 ± 0.20 mM`** and **`Vmax = 0.00167 ± 0.00014 mM/min`** (`R² = 0.9979`).
 
-While the Michaelis-Menten plot provides an intuitive visualization of enzyme saturation kinetics, it **cannot be reliably used to manually determine Km** in this experiment. This is because all experimental substrate concentrations tested (0.2–1.0 mM) fall **below the derived Km of 1.3144 mM**, meaning the enzyme was operating entirely in the sub-saturating, first-order kinetic regime throughout the assay.
+### Experimental Coverage Caveat
 
-The curve never begins to flatten toward Vmax within the experimental range — the saturation plateau is never reached, and even **Vmax/2 was not experimentally achieved**. As a result, both Km and Vmax on the MM plot are purely **extrapolated values** derived from Lineweaver-Burk parameters, not directly read off the curve. Accurate manual estimation of Km from a hyperbolic MM curve requires substrate concentrations of at least **5–10× Km**, which would demand testing up to ~13 mM in this case. The use of graph paper for manual Km determination from the MM hyperbola is therefore not feasible here, and the analysis relies on the two linearization methods below.
+All five substrate concentrations tested (`0.2–1.0 mM`) fall **below the `nls()` Km of `1.57 mM`** (the highest `[S]` of `1.0 mM` is only `~0.64 × Km`), meaning the assay operated entirely in the sub-saturating regime and never reached `Vmax/2`. Because only five sub-`Km` points are available, the nonlinear confidence interval remains wide (`95% CI` for `Km` roughly `0.9–2.2 mM`). While direct `nls()` estimation handles the raw error structure properly, extending `[S]` above `Km` (ideally `5–10 × Km`) is still needed to pin down `Vmax` tightly.
 
 ### MM Plot Output
 
@@ -115,7 +115,7 @@ This allows Km and Vmax to be determined graphically even when saturation is nev
 
 | Parameter | Value |
 |-----------|-------|
-| Vmax | 0.0015 mM/min |
+| Vmax | 0.00147 mM/min |
 | Km | 1.3144 mM |
 | R² | 0.9993 |
 
@@ -152,23 +152,21 @@ Plotting **V vs V/[S]** gives a straight line where:
 
 | Method | Km (mM) | Vmax (mM/min) | R² |
 |--------|---------|----------------|-----|
-| Lineweaver-Burk | 1.3144 | 0.0015 | 0.9993 |
-| Michaelis-Menten | 1.3144 | 0.0015 | — (theoretical, from LB) |
-| Eadie-Hofstee | *see console output* | *see console output* | *see console output* |
+| Nonlinear least squares (`nls`) | **1.57 ± 0.20** | **0.00167 ± 0.00014** | 0.9979 |
+| Eadie-Hofstee (`lm`) | 1.3866 | 0.00153 | 0.9770 |
+| Lineweaver-Burk (`lm`) | 1.3144 | 0.00147 | 0.9993 |
 
 ---
 
 ## Why Does Km Vary Across the Three Methods?
 
-All three plots use the same raw dataset but transform it mathematically in different ways before fitting a regression line. This changes which data points carry the most statistical weight in the final parameter estimates.
+All three plots use the same raw dataset, but only **`nls()`** fits the Michaelis–Menten hyperbola directly to untransformed `V` vs. `[S]` data. Linearized transformations change how measurement errors are weighted:
 
-**Lineweaver-Burk** takes reciprocals of both axes, massively amplifying measurement error at low substrate concentrations. The 0.2 mM point becomes 1/[S] = 5, sitting far from the cluster of other points and pulling the regression line disproportionately. Since Km is read from the x-intercept, it is highly sensitive to this leverage effect.
+**Lineweaver-Burk** takes reciprocals of both axes, amplifying measurement noise at low substrate concentrations (`Δv / v²`). The `0.2 mM` point becomes `1/[S] = 5`, sitting far from the rest of the cluster and pulling the regression slope and intercepts downward (`Km = 1.31 mM`, `Vmax = 0.00147 mM/min`).
 
-**Eadie-Hofstee** spreads error more evenly since neither axis is a double reciprocal. However, because V appears on both axes simultaneously, errors in V are correlated across x and y, introducing its own form of regression bias in a different direction.
+**Eadie-Hofstee** spreads spacing more evenly since neither axis is a double reciprocal, yielding `Km = 1.39 mM` and `Vmax = 0.00153 mM/min`, though `V` appears on both axes simultaneously (`V` vs. `V/[S]`), correlating errors across `x` and `y`.
 
-**Michaelis-Menten** inherits whatever error already exists in the Lineweaver-Burk parameters since the theoretical curve is drawn from those values directly rather than independently fitted to the raw data.
-
-The variation in Km is therefore not a flaw — it is a well-documented consequence of the statistical properties of each linearization method. The true Km lies within the range defined by all three estimates.
+**Nonlinear least squares (`nls`)** preserves uniform error weighting in `V` space (`Km = 1.57 ± 0.20 mM`, `Vmax = 0.00167 ± 0.00014 mM/min`), though because all five points lie below `Km` (`[S]_max = 0.64 × Km`), parameter uncertainty remains wide (`95% CI` for `Km`: `~0.9–2.2 mM`). Linearized estimates can systematically bias parameters in the same direction, so nothing guarantees that the true `Km` lies inside the bounds of the linearized estimates.
 
 ---
 
@@ -178,7 +176,7 @@ The variation in Km is therefore not a flaw — it is a well-documented conseque
 install.packages("ggplot2")
 ```
 
-Only `ggplot2` is required. All other functions (`lm`, `coef`, `seq`) are from base R.
+Only `ggplot2` is required. All other functions (`nls`, `lm`, `coef`, `seq`) are from base R.
 
 ---
 
@@ -204,10 +202,9 @@ reaction_time <- 30   # Replace with your actual assay incubation time in minute
 
 ## Notes
 
-- ε = 18,800 M⁻¹cm⁻¹ is the accepted standard molar extinction coefficient for pNP at 405 nm
-- The MM curve is **theoretical** — drawn using LB-derived parameters — and is included for visualization and conceptual understanding only
-- Km and Vmax should be cited from **Lineweaver-Burk** as the primary method, with **Eadie-Hofstee** as cross-validation
-- To experimentally approach Vmax, substrate concentrations of at least **~13 mM (10× Km)** would be needed in future assays
+- `ε = 18,800 M⁻¹cm⁻¹` is the accepted standard molar extinction coefficient for pNP at `405 nm`
+- The Michaelis–Menten curve is fitted directly to raw `(S, V)` data via **`nls()`**, while **Lineweaver–Burk** and **Eadie–Hofstee** are included as linear diagnostic comparisons
+- To tighten the `nls()` confidence interval and experimentally reach `Vmax/2` and saturation, future assays should extend `[S]` above `Km` (up to `~8–15 mM`)
 
 ---
 
